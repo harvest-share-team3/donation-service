@@ -1,5 +1,5 @@
 
-package com.example.service_template.web;
+package com.example.donationservice.web;
 
 import java.util.Map;
 

@@ -1,7 +1,5 @@
-package com.example.service_template;
+package com.example.donationservice;
 
-import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -14,7 +12,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @SpringBootTest
 @Testcontainers
-class ServiceTemplateApplicationTests {
+class DonationServiceApplicationTests {
 
 	@Container
 	@ServiceConnection
