@@ -1,5 +1,5 @@
 
-package com.example.service_template.config;
+package com.example.donationservice.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
