@@ -17,6 +17,15 @@ spring:
     port: 5672
     username: user
     password: password
+  mvc:
+    problemdetails:
+      enabled: true
+  cloud:
+    stream:
+      output-bindings: offerClaimed
+      bindings:
+        offerClaimed-out-0:
+          destination: offer-claimed
   security:
     oauth2:
       resourceserver:
