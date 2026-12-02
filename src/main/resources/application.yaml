@@ -17,6 +17,9 @@ spring:
     port: 5672
     username: user
     password: password
+  mvc:
+    problemdetails:
+      enabled: true
   security:
     oauth2:
       resourceserver:
