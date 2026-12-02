@@ -20,6 +20,12 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  cloud:
+    stream:
+      output-bindings: offerClaimed
+      bindings:
+        offerClaimed-out-0:
+          destination: offer-claimed
   security:
     oauth2:
       resourceserver:
