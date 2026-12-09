@@ -22,9 +22,13 @@ public class OfferService {
         return repository.findByStatusOrderByGoodUntil(OfferStatus.OPEN);
     }
 
+    @Transactional
     public Offer post(NewOffer request, String donor) {
-        return repository.save(Offer.post(request.title(), request.quantity(),
+        var offer = repository.save(Offer.post(request.title(), request.quantity(),
                 request.category(), request.goodUntil(), donor));
+        events.publishEvent(new OfferPosted(UUID.randomUUID(), offer.id(), offer.title(),
+                offer.quantity(), offer.category(), offer.goodUntil(), offer.donor()));
+        return offer;
     }
 
     @Transactional
