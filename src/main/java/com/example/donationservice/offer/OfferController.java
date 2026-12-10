@@ -46,6 +46,11 @@ public class OfferController {
         return service.post(request, username(jwt), jwt.getSubject());
     }
 
+    @PostMapping("{id}/accept")
+    public Offer accept(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.accept(id, username(jwt), jwt.getSubject());
+    }
+
     @PostMapping("{id}/claim")
     public Offer claim(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) {
         return service.claim(id, username(jwt));

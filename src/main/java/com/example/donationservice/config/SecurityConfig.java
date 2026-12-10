@@ -24,6 +24,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/offers/mine").hasRole("donor")
                         .requestMatchers(HttpMethod.POST, "/offers").hasRole("donor")
+                        .requestMatchers(HttpMethod.POST, "/offers/*/accept").hasRole("shelter")
                         .requestMatchers(HttpMethod.POST, "/offers/*/claim").hasRole("volunteer")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 ->

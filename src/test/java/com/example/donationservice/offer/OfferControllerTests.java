@@ -5,6 +5,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import com.example.donationservice.config.SecurityConfig;
+import com.example.donationservice.matching.MatchingUnavailableException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -159,6 +160,57 @@ class OfferControllerTests {
     }
 
     @Test
+    void whenAcceptAsShelterThen200() throws Exception {
+        var accepted = new Offer(1L, "Bread", 20, "bakery", TOMORROW, OfferStatus.ACCEPTED, "david", "david-id", "sam", "sam-id", null, 2);
+        given(service.accept(1L, "sam", "sam-id")).willReturn(accepted);
+
+        mockMvc.perform(post("/offers/1/accept").with(shelter()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.acceptedBy").value("sam"));
+    }
+
+    @Test
+    void whenAcceptAsVolunteerThen403() throws Exception {
+        mockMvc.perform(post("/offers/1/accept").with(volunteer()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void whenAcceptUnauthenticatedThen401() throws Exception {
+        mockMvc.perform(post("/offers/1/accept"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void whenAcceptTakenOfferThen409() throws Exception {
+        var taken = new Offer(1L, "Bread", 20, "bakery", TOMORROW, OfferStatus.ACCEPTED, "david", "david-id", "hope-house", "hope-house-id", null, 2);
+        given(service.accept(1L, "sam", "sam-id")).willThrow(new OfferNotAcceptableException(taken));
+
+        mockMvc.perform(post("/offers/1/accept").with(shelter()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Offer 1 was already accepted"));
+    }
+
+    @Test
+    void whenShelterNotEligibleThen422() throws Exception {
+        given(service.accept(1L, "sam", "sam-id")).willThrow(new ShelterNotEligibleException("sam", "bakery"));
+
+        mockMvc.perform(post("/offers/1/accept").with(shelter()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void whenMatchingIsDownThen503() throws Exception {
+        given(service.accept(1L, "sam", "sam-id")).willThrow(new MatchingUnavailableException(new RuntimeException("timeout")));
+
+        mockMvc.perform(post("/offers/1/accept").with(shelter()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503));
+    }
+
+    @Test
     void whenClaimAsVolunteerThen200() throws Exception {
         var claimed = new Offer(1L, "Bread", 20, "bakery", TOMORROW, OfferStatus.CLAIMED, "david", "david-id", "sam", "sam-id", "vera", 3);
         given(service.claim(1L, "vera")).willReturn(claimed);
@@ -191,6 +243,15 @@ class OfferControllerTests {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.detail").value("Offer 1 was already claimed"));
+    }
+
+    @Test
+    void whenClaimBeforeShelterAcceptsThen409() throws Exception {
+        given(service.claim(1L, "vera")).willThrow(new OfferNotClaimableException(BREAD));
+
+        mockMvc.perform(post("/offers/1/claim").with(volunteer()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Offer 1 has not been accepted by a shelter yet"));
     }
 
     @Test

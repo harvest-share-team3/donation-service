@@ -5,6 +5,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 
+import com.example.donationservice.matching.MatchingClient;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.given;
 
 @SpringBootTest
 @Testcontainers
@@ -42,6 +44,9 @@ class OfferPublishingTests {
 
     @MockitoBean
     JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    MatchingClient matching;
 
     @Autowired
     OfferService service;
@@ -61,6 +66,7 @@ class OfferPublishingTests {
     @BeforeEach
     void listen() {
         listenTo("offer-posted");
+        listenTo("delivery-requested");
     }
 
     @Test
@@ -95,6 +101,24 @@ class OfferPublishingTests {
     }
 
     private final Map<String, String> queues = new java.util.HashMap<>();
+
+    @Test
+    void whenShelterAcceptsThenDeliveryRequestedIsQueued() throws Exception {
+        given(matching.isEligible("sam", "prepared")).willReturn(true);
+        var offer = service.post(new NewOffer("Soup", 12, "prepared",
+                Instant.now().plus(1, ChronoUnit.DAYS)), "david", "david-id");
+        next("offer-posted");
+
+        service.accept(offer.id(), "sam", "sam-id");
+
+        var event = next("delivery-requested");
+        assertThat(event)
+                .containsOnlyKeys("eventId", "offerId", "restaurantId", "shelterId", "createdAt")
+                .containsEntry("offerId", offer.id().intValue())
+                .containsEntry("restaurantId", "david-id")
+                .containsEntry("shelterId", "sam-id");
+        assertThat(Instant.parse((String) event.get("createdAt"))).isBefore(Instant.now().plusSeconds(1));
+    }
 
     private void listenTo(String destination) {
         var exchange = new TopicExchange(destination);
