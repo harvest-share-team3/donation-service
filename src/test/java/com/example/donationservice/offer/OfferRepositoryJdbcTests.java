@@ -55,7 +55,7 @@ class OfferRepositoryJdbcTests {
     @Test
     void whenClaimExpiredOfferThenNothingChanges() {
         var offer = jdbc.insert(new Offer(null, "Old bread", 1, "bakery",
-                Instant.now().minus(1, ChronoUnit.HOURS), OfferStatus.OPEN, "david", null, 0));
+                Instant.now().minus(1, ChronoUnit.HOURS), OfferStatus.OPEN, "david", "david-id", null, null, null, 0));
 
         assertThat(repository.claim(offer.id(), "vera")).isEqualTo(0);
 
@@ -79,7 +79,29 @@ class OfferRepositoryJdbcTests {
         assertThat(open).extracting(Offer::id).containsExactly(sooner.id(), later.id());
     }
 
+    @Test
+    void whenFindByDonorThenOnlyTheirOffers() {
+        var mine = jdbc.insert(open("Bread", 1));
+        jdbc.insert(Offer.post("Soup", 5, "prepared", Instant.now().plus(2, ChronoUnit.HOURS), "dana", "dana-id"));
+
+        assertThat(repository.findByDonorOrderByGoodUntilDesc("david"))
+                .extracting(Offer::id)
+                .containsExactly(mine.id());
+    }
+
+    @Test
+    void whenExpireOverdueThenOnlyPastOffersExpire() {
+        var stale = jdbc.insert(Offer.post("Old bread", 1, "bakery",
+                Instant.now().minus(1, ChronoUnit.HOURS), "david", "david-id"));
+        var fresh = jdbc.insert(open("Bread", 1));
+
+        assertThat(repository.expireOverdue()).isEqualTo(1);
+
+        assertThat(repository.findById(stale.id()).orElseThrow().status()).isEqualTo(OfferStatus.EXPIRED);
+        assertThat(repository.findById(fresh.id()).orElseThrow().status()).isEqualTo(OfferStatus.OPEN);
+    }
+
     private static Offer open(String title, int hoursLeft) {
-        return Offer.post(title, 10, "bakery", Instant.now().plus(hoursLeft, ChronoUnit.HOURS), "david");
+        return Offer.post(title, 10, "bakery", Instant.now().plus(hoursLeft, ChronoUnit.HOURS), "david", "david-id");
     }
 }

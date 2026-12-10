@@ -44,11 +44,11 @@ class OfferControllerTests {
     JwtDecoder jwtDecoder;
 
     private static final Instant TOMORROW = Instant.now().plus(1, ChronoUnit.DAYS);
-    private static final Offer BREAD = new Offer(1L, "Bread", 20, "bakery", TOMORROW, OfferStatus.OPEN, "david", null, 1);
+    private static final Offer BREAD = new Offer(1L, "Bread", 20, "bakery", TOMORROW, OfferStatus.OPEN, "david", "david-id", null, null, null, 1);
 
     @Test
     void whenGetOffersAuthenticatedThen200() throws Exception {
-        given(service.openOffers()).willReturn(List.of(BREAD));
+        given(service.byStatus(OfferStatus.OPEN)).willReturn(List.of(BREAD));
 
         mockMvc.perform(get("/offers").with(volunteer()))
                 .andExpect(status().isOk())
@@ -64,7 +64,7 @@ class OfferControllerTests {
     @Test
     void whenPostAsDonorThen201() throws Exception {
         var request = new NewOffer("Bread", 20, "bakery", TOMORROW);
-        given(service.post(any(), eq("david"))).willReturn(BREAD);
+        given(service.post(any(), eq("david"), eq("david-id"))).willReturn(BREAD);
 
         mockMvc.perform(post("/offers").with(donor())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -117,8 +117,50 @@ class OfferControllerTests {
     }
 
     @Test
+    void whenGetAcceptedOffersThenFilteredByStatus() throws Exception {
+        var accepted = new Offer(1L, "Bread", 20, "bakery", TOMORROW, OfferStatus.ACCEPTED, "david", "david-id", "sam", "sam-id", null, 2);
+        given(service.byStatus(OfferStatus.ACCEPTED)).willReturn(List.of(accepted));
+
+        mockMvc.perform(get("/offers").param("status", "ACCEPTED").with(volunteer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].acceptedBy").value("sam"));
+    }
+
+    @Test
+    void whenGetOneOfferThen200() throws Exception {
+        given(service.find(1L)).willReturn(BREAD);
+
+        mockMvc.perform(get("/offers/1").with(shelter()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Bread"));
+    }
+
+    @Test
+    void whenGetUnknownOfferThen404() throws Exception {
+        given(service.find(7L)).willThrow(new OfferNotFoundException(7));
+
+        mockMvc.perform(get("/offers/7").with(shelter()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void whenGetMineAsDonorThenOwnOffers() throws Exception {
+        given(service.postedBy("david")).willReturn(List.of(BREAD));
+
+        mockMvc.perform(get("/offers/mine").with(donor()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].donor").value("david"));
+    }
+
+    @Test
+    void whenGetMineAsVolunteerThen403() throws Exception {
+        mockMvc.perform(get("/offers/mine").with(volunteer()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void whenClaimAsVolunteerThen200() throws Exception {
-        var claimed = new Offer(1L, "Bread", 20, "bakery", TOMORROW, OfferStatus.CLAIMED, "david", "vera", 2);
+        var claimed = new Offer(1L, "Bread", 20, "bakery", TOMORROW, OfferStatus.CLAIMED, "david", "david-id", "sam", "sam-id", "vera", 3);
         given(service.claim(1L, "vera")).willReturn(claimed);
 
         mockMvc.perform(post("/offers/1/claim").with(volunteer()))
@@ -141,7 +183,7 @@ class OfferControllerTests {
 
     @Test
     void whenClaimTakenOfferThen409ProblemDetail() throws Exception {
-        var taken = new Offer(1L, "Bread", 20, "bakery", TOMORROW, OfferStatus.CLAIMED, "david", "victor", 2);
+        var taken = new Offer(1L, "Bread", 20, "bakery", TOMORROW, OfferStatus.CLAIMED, "david", "david-id", "sam", "sam-id", "victor", 3);
         given(service.claim(1L, "vera")).willThrow(new OfferNotClaimableException(taken));
 
         mockMvc.perform(post("/offers/1/claim").with(volunteer()))
@@ -169,9 +211,15 @@ class OfferControllerTests {
         return user("vera", "volunteer");
     }
 
+    private static RequestPostProcessor shelter() {
+        return user("sam", "shelter");
+    }
+
     private static RequestPostProcessor user(String name, String role) {
         return jwt()
-                .jwt(jwt -> jwt.claim("preferred_username", name).claim("roles", List.of(role)))
+                .jwt(jwt -> jwt.subject(name + "-id")
+                        .claim("preferred_username", name)
+                        .claim("roles", List.of(role)))
                 .authorities(new SimpleGrantedAuthority("ROLE_" + role));
     }
 }

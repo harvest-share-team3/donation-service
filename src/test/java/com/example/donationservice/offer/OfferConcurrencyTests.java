@@ -47,7 +47,7 @@ class OfferConcurrencyTests {
     @Test
     void whenTenVolunteersClaimAtOnceThenExactlyOneSucceeds() throws Exception {
         var offer = repository.save(Offer.post("Bread", 20, "bakery",
-                Instant.now().plus(1, ChronoUnit.DAYS), "david"));
+                Instant.now().plus(1, ChronoUnit.DAYS), "david", "david-id"));
         int volunteers = 10;
         var ready = new CountDownLatch(volunteers);
         var go = new CountDownLatch(1);
