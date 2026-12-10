@@ -90,7 +90,7 @@ class MatchingClientResilienceTests {
             matching.enqueue(new MockResponse()
                     .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                     .setBody("{\"shelter\":\"sam\",\"category\":\"bakery\",\"eligible\":true}")
-                    .setBodyDelay(2, TimeUnit.SECONDS));
+                    .setHeadersDelay(2, TimeUnit.SECONDS));
         }
 
         assertThatThrownBy(() -> client.isEligible("sam", "bakery"))
