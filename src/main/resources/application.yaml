@@ -22,8 +22,10 @@ spring:
       enabled: true
   cloud:
     stream:
-      output-bindings: offerClaimed
+      output-bindings: offerPosted;offerClaimed
       bindings:
+        offerPosted-out-0:
+          destination: offer-posted
         offerClaimed-out-0:
           destination: offer-claimed
   security:
@@ -31,6 +33,10 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: http://keycloak:8080/realms/HarvestShare
+
+harvestshare:
+  offers:
+    expiry-check: PT1M
 
 management:
   endpoints:

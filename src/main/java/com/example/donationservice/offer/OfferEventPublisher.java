@@ -15,6 +15,11 @@ public class OfferEventPublisher {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void on(OfferPosted event) {
+        streamBridge.send("offerPosted-out-0", event);
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void on(OfferClaimed event) {
         streamBridge.send("offerClaimed-out-0", event);
     }

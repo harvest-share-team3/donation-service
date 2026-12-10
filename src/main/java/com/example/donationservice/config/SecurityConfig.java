@@ -22,6 +22,7 @@ public class SecurityConfig {
         return http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/offers/mine").hasRole("donor")
                         .requestMatchers(HttpMethod.POST, "/offers").hasRole("donor")
                         .requestMatchers(HttpMethod.POST, "/offers/*/claim").hasRole("volunteer")
                         .anyRequest().authenticated())

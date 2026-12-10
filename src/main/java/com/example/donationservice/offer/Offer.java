@@ -13,10 +13,19 @@ public record Offer(
         Instant goodUntil,
         OfferStatus status,
         String donor,
+        String donorId,
+        String acceptedBy,
+        String acceptedById,
         String claimedBy,
         @Version int version) {
 
-    public static Offer post(String title, int quantity, String category, Instant goodUntil, String donor) {
-        return new Offer(null, title, quantity, category, goodUntil, OfferStatus.OPEN, donor, null, 0);
+    public static Offer post(String title, int quantity, String category, Instant goodUntil,
+                             String donor, String donorId) {
+        return new Offer(null, title, quantity, category, goodUntil, OfferStatus.OPEN,
+                donor, donorId, null, null, null, 0);
+    }
+
+    public boolean overdue() {
+        return !goodUntil.isAfter(Instant.now());
     }
 }

@@ -10,6 +10,8 @@ public interface OfferRepository extends CrudRepository<Offer, Long> {
 
     List<Offer> findByStatusOrderByGoodUntil(OfferStatus status);
 
+    List<Offer> findByDonorOrderByGoodUntilDesc(String donor);
+
     @Modifying
     @Query("""
             UPDATE offer
@@ -17,4 +19,12 @@ public interface OfferRepository extends CrudRepository<Offer, Long> {
             WHERE id = :id AND status = 'OPEN' AND good_until > now()
             """)
     int claim(long id, String volunteer);
+
+    @Modifying
+    @Query("""
+            UPDATE offer
+            SET status = 'EXPIRED', version = version + 1
+            WHERE status IN ('OPEN', 'ACCEPTED') AND good_until <= now()
+            """)
+    int expireOverdue();
 }
