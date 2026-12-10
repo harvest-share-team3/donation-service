@@ -8,5 +8,8 @@ public record DeliveryRequested(
         Long offerId,
         String restaurantId,
         String shelterId,
+        String title,
+        int quantity,
+        String category,
         Instant createdAt) {
 }

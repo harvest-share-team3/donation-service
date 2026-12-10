@@ -1,6 +1,7 @@
 package com.example.donationservice.matching;
 
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -29,7 +30,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(properties = {
         "resilience4j.retry.instances.matching.wait-duration=10ms",
         "resilience4j.circuitbreaker.instances.matching.minimum-number-of-calls=3",
-        "resilience4j.circuitbreaker.instances.matching.sliding-window-size=3"
+        "resilience4j.circuitbreaker.instances.matching.sliding-window-size=3",
+        "harvestshare.matching.read-timeout=300ms"
 })
 @Testcontainers
 class MatchingClientResilienceTests {
@@ -79,6 +81,21 @@ class MatchingClientResilienceTests {
 
         assertThat(client.isEligible("sam", "bakery")).isTrue();
         assertThat(matching.getRequestCount() - before).isEqualTo(2);
+    }
+
+    @Test
+    void whenMatchingIsTooSlowThenEveryAttemptTimesOutAndCallFails() {
+        int before = matching.getRequestCount();
+        for (int i = 0; i < 3; i++) {
+            matching.enqueue(new MockResponse()
+                    .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                    .setBody("{\"shelter\":\"sam\",\"category\":\"bakery\",\"eligible\":true}")
+                    .setBodyDelay(2, TimeUnit.SECONDS));
+        }
+
+        assertThatThrownBy(() -> client.isEligible("sam", "bakery"))
+                .isInstanceOf(MatchingUnavailableException.class);
+        assertThat(matching.getRequestCount() - before).isEqualTo(3);
     }
 
     @Test

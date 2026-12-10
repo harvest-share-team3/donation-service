@@ -70,6 +70,9 @@ class OfferServiceTests {
                 && request.offerId().equals(1L)
                 && request.restaurantId().equals("david-id")
                 && request.shelterId().equals("sam-id")
+                && request.title().equals("Bread")
+                && request.quantity() == 20
+                && request.category().equals("bakery")
                 && request.eventId() != null
                 && request.createdAt() != null));
     }

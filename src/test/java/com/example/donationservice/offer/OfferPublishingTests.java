@@ -2,6 +2,7 @@ package com.example.donationservice.offer;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -67,6 +68,7 @@ class OfferPublishingTests {
     void listen() {
         listenTo("offer-posted");
         listenTo("delivery-requested");
+        listenTo("offer-claimed");
     }
 
     @Test
@@ -81,6 +83,7 @@ class OfferPublishingTests {
 
         var event = next("offer-posted");
         assertThat(event)
+                .containsOnlyKeys("eventId", "offerId", "title", "quantity", "category", "goodUntil", "donor")
                 .containsEntry("offerId", offer.id().intValue())
                 .containsEntry("title", "Bagels")
                 .containsEntry("quantity", 30)
@@ -100,8 +103,6 @@ class OfferPublishingTests {
         assertThat(rabbit.receive(queueFor("offer-posted"), 1000)).isNull();
     }
 
-    private final Map<String, String> queues = new java.util.HashMap<>();
-
     @Test
     void whenShelterAcceptsThenDeliveryRequestedIsQueued() throws Exception {
         given(matching.isEligible("sam", "prepared")).willReturn(true);
@@ -113,12 +114,35 @@ class OfferPublishingTests {
 
         var event = next("delivery-requested");
         assertThat(event)
-                .containsOnlyKeys("eventId", "offerId", "restaurantId", "shelterId", "createdAt")
+                .containsOnlyKeys("eventId", "offerId", "restaurantId", "shelterId",
+                        "title", "quantity", "category", "createdAt")
                 .containsEntry("offerId", offer.id().intValue())
                 .containsEntry("restaurantId", "david-id")
-                .containsEntry("shelterId", "sam-id");
+                .containsEntry("shelterId", "sam-id")
+                .containsEntry("title", "Soup")
+                .containsEntry("quantity", 12)
+                .containsEntry("category", "prepared");
         assertThat(Instant.parse((String) event.get("createdAt"))).isBefore(Instant.now().plusSeconds(1));
     }
+
+    @Test
+    void whenVolunteerClaimsThenOfferClaimedIsQueued() throws Exception {
+        given(matching.isEligible("sam", "produce")).willReturn(true);
+        var offer = service.post(new NewOffer("Apples", 40, "produce",
+                Instant.now().plus(1, ChronoUnit.DAYS)), "david", "david-id");
+        service.accept(offer.id(), "sam", "sam-id");
+
+        service.claim(offer.id(), "vera");
+
+        var event = next("offer-claimed");
+        assertThat(event)
+                .containsOnlyKeys("eventId", "offerId", "volunteer", "goodUntil", "shelter")
+                .containsEntry("offerId", offer.id().intValue())
+                .containsEntry("volunteer", "vera")
+                .containsEntry("shelter", "sam");
+    }
+
+    private final Map<String, String> queues = new HashMap<>();
 
     private void listenTo(String destination) {
         var exchange = new TopicExchange(destination);

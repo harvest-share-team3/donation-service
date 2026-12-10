@@ -61,7 +61,8 @@ public class OfferService {
             }
             var accepted = find(id);
             events.publishEvent(new DeliveryRequested(UUID.randomUUID(), accepted.id(),
-                    accepted.donorId(), shelterId, Instant.now()));
+                    accepted.donorId(), shelterId, accepted.title(), accepted.quantity(),
+                    accepted.category(), Instant.now()));
             return accepted;
         });
     }
