@@ -31,20 +31,62 @@ class OfferRepositoryJdbcTests {
     JdbcAggregateTemplate jdbc;
 
     @Test
-    void whenClaimOpenOfferThenOneRowChanges() {
+    void whenAcceptOpenOfferThenOneRowChanges() {
         var offer = jdbc.insert(open("Bread", 1));
+
+        assertThat(repository.accept(offer.id(), "sam", "sam-id")).isEqualTo(1);
+
+        var accepted = repository.findById(offer.id()).orElseThrow();
+        assertThat(accepted.status()).isEqualTo(OfferStatus.ACCEPTED);
+        assertThat(accepted.acceptedBy()).isEqualTo("sam");
+        assertThat(accepted.acceptedById()).isEqualTo("sam-id");
+        assertThat(accepted.version()).isEqualTo(offer.version() + 1);
+    }
+
+    @Test
+    void whenAcceptAcceptedOfferThenNothingChanges() {
+        var offer = jdbc.insert(open("Bread", 1));
+        repository.accept(offer.id(), "sam", "sam-id");
+
+        assertThat(repository.accept(offer.id(), "hope-house", "hope-house-id")).isEqualTo(0);
+
+        assertThat(repository.findById(offer.id()).orElseThrow().acceptedBy()).isEqualTo("sam");
+    }
+
+    @Test
+    void whenAcceptOverdueOfferThenNothingChanges() {
+        var offer = jdbc.insert(overdue("Old bread"));
+
+        assertThat(repository.accept(offer.id(), "sam", "sam-id")).isEqualTo(0);
+    }
+
+    @Test
+    void whenClaimAcceptedOfferThenOneRowChanges() {
+        var offer = jdbc.insert(open("Bread", 1));
+        repository.accept(offer.id(), "sam", "sam-id");
 
         assertThat(repository.claim(offer.id(), "vera")).isEqualTo(1);
 
         var claimed = repository.findById(offer.id()).orElseThrow();
         assertThat(claimed.status()).isEqualTo(OfferStatus.CLAIMED);
         assertThat(claimed.claimedBy()).isEqualTo("vera");
-        assertThat(claimed.version()).isEqualTo(offer.version() + 1);
+        assertThat(claimed.acceptedBy()).isEqualTo("sam");
+        assertThat(claimed.version()).isEqualTo(offer.version() + 2);
+    }
+
+    @Test
+    void whenClaimOpenOfferThenNothingChanges() {
+        var offer = jdbc.insert(open("Bread", 1));
+
+        assertThat(repository.claim(offer.id(), "vera")).isEqualTo(0);
+
+        assertThat(repository.findById(offer.id()).orElseThrow().status()).isEqualTo(OfferStatus.OPEN);
     }
 
     @Test
     void whenClaimClaimedOfferThenNothingChanges() {
         var offer = jdbc.insert(open("Bread", 1));
+        repository.accept(offer.id(), "sam", "sam-id");
         repository.claim(offer.id(), "vera");
 
         assertThat(repository.claim(offer.id(), "victor")).isEqualTo(0);
@@ -53,26 +95,16 @@ class OfferRepositoryJdbcTests {
     }
 
     @Test
-    void whenClaimExpiredOfferThenNothingChanges() {
-        var offer = jdbc.insert(new Offer(null, "Old bread", 1, "bakery",
-                Instant.now().minus(1, ChronoUnit.HOURS), OfferStatus.OPEN, "david", "david-id", null, null, null, 0));
-
-        assertThat(repository.claim(offer.id(), "vera")).isEqualTo(0);
-
-        assertThat(repository.findById(offer.id()).orElseThrow().status()).isEqualTo(OfferStatus.OPEN);
-    }
-
-    @Test
     void whenClaimUnknownOfferThenNothingChanges() {
         assertThat(repository.claim(999, "vera")).isEqualTo(0);
     }
 
     @Test
-    void whenFindOpenThenMostUrgentFirstAndClaimedLeftOut() {
+    void whenFindOpenThenMostUrgentFirstAndAcceptedLeftOut() {
         var later = jdbc.insert(open("Soup", 3));
         var sooner = jdbc.insert(open("Bread", 1));
         var taken = jdbc.insert(open("Apples", 2));
-        repository.claim(taken.id(), "vera");
+        repository.accept(taken.id(), "sam", "sam-id");
 
         var open = repository.findByStatusOrderByGoodUntil(OfferStatus.OPEN);
 
@@ -91,8 +123,7 @@ class OfferRepositoryJdbcTests {
 
     @Test
     void whenExpireOverdueThenOnlyPastOffersExpire() {
-        var stale = jdbc.insert(Offer.post("Old bread", 1, "bakery",
-                Instant.now().minus(1, ChronoUnit.HOURS), "david", "david-id"));
+        var stale = jdbc.insert(overdue("Old bread"));
         var fresh = jdbc.insert(open("Bread", 1));
 
         assertThat(repository.expireOverdue()).isEqualTo(1);
@@ -103,5 +134,9 @@ class OfferRepositoryJdbcTests {
 
     private static Offer open(String title, int hoursLeft) {
         return Offer.post(title, 10, "bakery", Instant.now().plus(hoursLeft, ChronoUnit.HOURS), "david", "david-id");
+    }
+
+    private static Offer overdue(String title) {
+        return Offer.post(title, 1, "bakery", Instant.now().minus(1, ChronoUnit.HOURS), "david", "david-id");
     }
 }

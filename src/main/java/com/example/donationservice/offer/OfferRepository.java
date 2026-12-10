@@ -15,8 +15,16 @@ public interface OfferRepository extends CrudRepository<Offer, Long> {
     @Modifying
     @Query("""
             UPDATE offer
-            SET status = 'CLAIMED', claimed_by = :volunteer, version = version + 1
+            SET status = 'ACCEPTED', accepted_by = :shelter, accepted_by_id = :shelterId, version = version + 1
             WHERE id = :id AND status = 'OPEN' AND good_until > now()
+            """)
+    int accept(long id, String shelter, String shelterId);
+
+    @Modifying
+    @Query("""
+            UPDATE offer
+            SET status = 'CLAIMED', claimed_by = :volunteer, version = version + 1
+            WHERE id = :id AND status = 'ACCEPTED' AND good_until > now()
             """)
     int claim(long id, String volunteer);
 

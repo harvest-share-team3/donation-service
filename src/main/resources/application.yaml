@@ -22,10 +22,12 @@ spring:
       enabled: true
   cloud:
     stream:
-      output-bindings: offerPosted;offerClaimed
+      output-bindings: offerPosted;deliveryRequested;offerClaimed
       bindings:
         offerPosted-out-0:
           destination: offer-posted
+        deliveryRequested-out-0:
+          destination: delivery-requested
         offerClaimed-out-0:
           destination: offer-claimed
   security:
@@ -35,8 +37,36 @@ spring:
           issuer-uri: http://keycloak:8080/realms/HarvestShare
 
 harvestshare:
+  matching:
+    url: http://localhost:9002
+    connect-timeout: 1s
+    read-timeout: 2s
   offers:
     expiry-check: PT1M
+
+resilience4j:
+  retry:
+    instances:
+      matching:
+        max-attempts: 3
+        wait-duration: 200ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - org.springframework.web.client.ResourceAccessException
+          - org.springframework.web.client.HttpServerErrorException
+  circuitbreaker:
+    instances:
+      matching:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException
 
 management:
   endpoints:
