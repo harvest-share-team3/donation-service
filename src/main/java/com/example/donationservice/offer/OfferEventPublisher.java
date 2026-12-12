@@ -12,36 +12,36 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 public class OfferEventPublisher {
 
-    private static final Logger log = LoggerFactory.getLogger(OfferEventPublisher.class);
+    private static final Logger log =
+            LoggerFactory.getLogger(OfferEventPublisher.class);
 
     private final StreamBridge streamBridge;
 
-    public OfferEventPublisher(StreamBridge streamBridge) {
+    public OfferEventPublisher(StreamBridge streamBridge)
+    {
         this.streamBridge = streamBridge;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener
     void on(OfferPosted event) {
-        send("offerPosted-out-0", event.eventId(), event);
+        send("offerPosted-out-0", event);
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener
     void on(DeliveryRequested event) {
-        send("deliveryRequested-out-0", event.eventId(), event);
+        send("deliveryRequested-out-0", event);
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener
     void on(OfferClaimed event) {
-        send("offerClaimed-out-0", event.eventId(), event);
+        send("offerClaimed-out-0", event);
     }
 
-    private void send(String binding, UUID eventId, Object event) {
+    private void send(String binding, Object event) {
         try {
-            if (!streamBridge.send(binding, event)) {
-                log.error("Broker did not accept event {} on {}", eventId, binding);
-            }
+            streamBridge.send(binding, event);
         } catch (RuntimeException e) {
-            log.error("Could not publish event {} on {}", eventId, binding, e);
+            log.error("Could not publish {} to {}", event, binding, e);
         }
     }
 }
